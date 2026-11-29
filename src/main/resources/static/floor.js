@@ -62,6 +62,9 @@ function renderRooms() {
     book.textContent = employee ? 'Забронировать' : 'Войти для бронирования';
     showOccupancy(selected);
     book.disabled = !selected?.available || !checkedInterval || bookingInProgress;
+    const officeBook = document.querySelector('#office-book');
+    officeBook.disabled = bookingInProgress;
+    officeBook.textContent = selected && !selected.available ? 'Комната занята' : 'Забронировать';
 }
 
 async function checkAvailability() {
@@ -129,47 +132,50 @@ for (const button of roomButtons) {
     });
 }
 
-book.addEventListener('click', async () => {
+book.addEventListener('click', () => reserveRoom(purpose, bookingStatus));
+
+async function reserveRoom(purposeInput, status) {
     const room = rooms.get(selectedName);
     if (bookingInProgress || !room?.available || !checkedInterval) return;
 
     if (!employee) { openAccount(); return; }
-    if (!purpose.value.trim()) {
-        bookingStatus.textContent = 'Укажи цель встречи.';
-        purpose.setAttribute('aria-invalid', 'true');
+    if (!purposeInput.value.trim()) {
+        status.textContent = 'Укажи цель встречи.';
+        purposeInput.setAttribute('aria-invalid', 'true');
         return;
     }
     bookingInProgress = true;
     floorSelect.disabled = fields.disabled = true;
-    bookingStatus.textContent = 'Создаём бронь…';
+    status.textContent = 'Создаём бронь…';
     renderRooms();
     try {
         const response = await fetch('bookings', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({roomId: room.roomId, purpose: purpose.value.trim(), ...checkedInterval}),
+            body: JSON.stringify({roomId: room.roomId, purpose: purposeInput.value.trim(), ...checkedInterval}),
         });
 
         if (response.ok) {
-            purpose.value = '';
-            bookingStatus.textContent = 'Готово, комната забронирована.';
+            purposeInput.value = '';
+            status.textContent = 'Готово, комната забронирована.';
+            return true;
         } else if (response.status === 401) {
             setEmployee(null);
             openAccount();
         } else if (response.status === 409) {
-            bookingStatus.textContent = 'Комнату уже заняли. Выбери другую комнату или время.';
+            status.textContent = 'Комнату уже заняли. Выбери другую комнату или время.';
         } else {
-            bookingStatus.textContent = 'Сервер отклонил запрос на бронирование.';
+            status.textContent = 'Сервер отклонил запрос на бронирование.';
         }
     } catch {
-        bookingStatus.textContent = 'Ответ на бронирование не получен. Проверяем доступность.';
+        status.textContent = 'Ответ на бронирование не получен. Проверяем доступность.';
     } finally {
         await checkAvailability();
         floorSelect.disabled = fields.disabled = false;
         bookingInProgress = false;
         renderRooms();
     }
-});
+}
 
 const week = document.querySelector('#week');
 const weekday = new Intl.DateTimeFormat('ru', {weekday: 'short'});

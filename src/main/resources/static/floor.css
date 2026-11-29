@@ -386,3 +386,7 @@ dialog h2[tabindex="-1"]:focus { outline: none; }
 }
 .seat-marker::after { width:6px; height:6px; background:#fff9ee; }
 @media(hover:hover) { .seat-marker:hover::before { background:#c6664d99; } }
+
+.office-panel footer { flex-wrap:wrap; }
+#reservation-form { display:grid; gap:1rem; }
+#reservation-summary { color:var(--muted); }

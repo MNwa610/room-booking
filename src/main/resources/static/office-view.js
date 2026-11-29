@@ -78,6 +78,8 @@
     async function openRoom(name){
         if(!layouts[name] || dialog.open) return;
         currentRoom=name;
+        selectedName=name;
+        renderRooms();
         document.querySelector('#office-name').textContent=name+' · 3D';
         hint.textContent='Загружаем переговорную…';
         places = [];
@@ -107,6 +109,42 @@
             hint.textContent='Для обзора нужен браузер с поддержкой WebGL 2.';
         }
     }
+    const reservation = document.querySelector('#office-reservation');
+    const reservationForm = document.querySelector('#reservation-form');
+    const reservationStatus = document.querySelector('#reservation-status');
+    const purposeInput = document.querySelector('#reservation-purpose');
+    document.querySelector('#office-book').onclick = () => {
+        reservationForm.reset();
+        purposeInput.value = purpose.value;
+        purposeInput.removeAttribute('aria-invalid');
+        const interval = checkedInterval;
+        document.querySelector('#reservation-summary').textContent = [
+            currentRoom, new Date(date.value+'T12:00').toLocaleDateString('ru-RU'),
+            start.value+' – '+end.value
+        ].join(' · ');
+        reservationForm.hidden = !interval || !rooms.get(currentRoom)?.available;
+        reservationStatus.textContent = reservationForm.hidden
+            ? (rooms.has(currentRoom) ? 'На выбранное время комната занята.' : 'Вернись к плану и проверь доступность на это время.')
+            : '';
+        reservation.showModal();
+    };
+    reservation.querySelector('.close-dialog').onclick = () => {
+        if (!bookingInProgress) reservation.close();
+    };
+    reservation.addEventListener('cancel', event => { if (bookingInProgress) event.preventDefault(); });
+    reservationForm.onsubmit = async event => {
+        event.preventDefault();
+        if (bookingInProgress) return;
+        if (!employee) { openAccount(); return; }
+        const submit = reservationForm.querySelector('button');
+        submit.disabled = true;
+        try {
+            const success = await reserveRoom(purposeInput,reservationStatus);
+            if (success || !rooms.get(currentRoom)?.available) reservationForm.hidden = true;
+        } finally {
+            submit.disabled = false;
+        }
+    };
     document.querySelector('#view-office').onclick=()=>openRoom(selectedName);
     let lastTap=null;
     const map=document.querySelector('.map-scroll');
